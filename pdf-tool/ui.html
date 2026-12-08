@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PDF 工具</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#f5f7fb; --card:#fff; --line:#e6eaf2; --ink:#1c2333; --dim:#7b8496;
+    --blue:#2f7cf6; --green:#12a05c; --red:#d8453d;
+  }
+  body { font: 13px/1.6 "Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+         background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 26px 20px 80px; }
+
+  header { margin-bottom: 18px; }
+  header h1 { font-size: 20px; letter-spacing: .5px; }
+  header p { color: var(--dim); font-size: 12.5px; margin-top: 4px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+          padding: 18px; margin-bottom: 14px; }
+  .card h2 { font-size: 13px; font-weight: 700; margin-bottom: 12px;
+             display: flex; justify-content: space-between; align-items: baseline; }
+  .card h2 span { font-weight: 400; font-size: 12px; color: var(--dim); }
+
+  .drop { border: 2px dashed #cfd8e6; border-radius: 12px; padding: 42px 20px; text-align: center;
+          cursor: pointer; transition: .15s; background: #fbfcfe; }
+  .drop:hover, .drop.over { border-color: var(--blue); background: #f2f7ff; }
+  .drop b { display: block; font-size: 15px; margin-bottom: 6px; }
+  .drop small { color: var(--dim); }
+
+  .filerow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .fname { font-weight: 700; font-size: 14px; word-break: break-all; }
+  .meta { color: var(--dim); font-size: 12px; }
+  .grow { flex: 1; }
+
+  button { font: inherit; border: 0; border-radius: 7px; padding: 8px 16px;
+           cursor: pointer; background: #eef1f7; color: #3d4658; }
+  button:hover { filter: brightness(.97); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.pri { background: linear-gradient(180deg,#3a8bfa,#2f7cf6); color: #fff; font-weight: 600; }
+  button.ghost { background: transparent; border: 1px solid var(--line); }
+
+  input[type=text], input[type=number] {
+    font: inherit; padding: 8px 11px; border: 1px solid var(--line); border-radius: 7px;
+    outline: none; background: #fff;
+  }
+  input:focus { border-color: var(--blue); }
+
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .row label { color: var(--dim); font-size: 12.5px; }
+
+  .pages { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px;
+           max-height: 190px; overflow: auto; padding: 4px; border-radius: 8px; background: #fafbfe; }
+  .pg { padding: 3px 0; min-width: 34px; text-align: center; font-size: 11.5px;
+        border-radius: 5px; background: #fff; border: 1px solid var(--line); color: #556; }
+  .pg.on { background: #fff0ee; border-color: #ffb3aa; border-right: 3px solid var(--red);
+           color: var(--red); font-weight: 700; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #f0f2f7; font-size: 12.5px; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; background: #fafbfe; }
+  td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  a.dl { color: var(--blue); text-decoration: none; }
+  a.dl:hover { text-decoration: underline; }
+
+  .bar { height: 8px; background: #eef1f7; border-radius: 6px; overflow: hidden; margin-top: 12px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .2s; }
+
+  .toast { position: fixed; right: 20px; bottom: 20px; background: #1c2333; color: #fff;
+           padding: 11px 16px; border-radius: 8px; max-width: 460px; display: none;
+           z-index: 99; white-space: pre-wrap; }
+  .hidden { display: none !important; }
+  .hint { color: var(--dim); font-size: 12px; }
+
+  /* 顶部切换 */
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; background: #fff; padding: 5px;
+          border: 1px solid var(--line); border-radius: 10px; }
+  .tabs button { flex: 1; background: transparent; color: var(--dim); font-weight: 600;
+                 padding: 9px 0; border-radius: 7px; }
+  .tabs button.on { background: #eaf2ff; color: var(--blue); }
+
+  /* 合并列表 */
+  ul.mlist { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+  ul.mlist li { display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+                background: #fbfcfe; border: 1px solid var(--line); border-radius: 8px;
+                cursor: grab; transition: .12s; }
+  ul.mlist li:hover { border-color: #cfd8e6; }
+  ul.mlist li.dragging { opacity: .4; }
+  ul.mlist li.over { border-color: var(--blue); background: #f2f7ff; }
+  .idx { width: 22px; height: 22px; border-radius: 6px; background: #eef1f7; color: #556;
+         font-size: 11px; font-weight: 700; display: flex; align-items: center;
+         justify-content: center; flex: 0 0 22px; }
+  .mname { flex: 1; word-break: break-all; font-size: 12.5px; }
+  .msize { color: var(--dim); font-size: 11.5px; white-space: nowrap; }
+  .mbtn { background: transparent; border: 0; padding: 2px 6px; color: var(--dim);
+          font-size: 13px; cursor: pointer; border-radius: 4px; }
+  .mbtn:hover { background: #eef1f7; color: var(--ink); }
+  .mbtn.rm:hover { background: #ffe3e0; color: var(--red); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>PDF 工具</h1>
+    <p>拆分或合并 PDF。全程在本机运行，文件不会上传到任何服务器。</p>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="split" class="on">拆分 PDF</button>
+    <button data-tab="merge">合并 PDF</button>
+  </nav>
+
+  <section id="tab-split">
+
+  <div class="card" id="uploadCard">
+    <div class="drop" id="drop">
+      <b>把 PDF 拖到这里，或点击选择</b>
+      <small>单个文件，最大 800MB</small>
+      <input type="file" id="file" accept="application/pdf,.pdf" class="hidden">
+    </div>
+    <div class="bar hidden" id="upBar"><i id="upFill"></i></div>
+  </div>
+
+  <div class="card hidden" id="workCard">
+    <h2>文件 <span id="fileMeta"></span></h2>
+    <div class="filerow">
+      <div class="grow"><div class="fname" id="fileName"></div></div>
+      <button class="ghost" id="btnReset">换一个</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="cutCard">
+    <h2>拆分位置 <span>在这些页之后切开，留空则每页切一份</span></h2>
+
+    <div class="row">
+      <label>拆分点</label>
+      <input type="text" id="cutsInput" style="width:300px" placeholder="例如 3, 7, 12">
+      <button class="ghost" id="btnClearCuts">清空</button>
+      <span class="hint" id="cutCount"></span>
+    </div>
+
+    <div class="row" style="margin-bottom:6px">
+      <label>或者点页码快速添加</label>
+      <span class="hint">点一次在它后面切一刀，再点取消</span>
+    </div>
+    <div class="pages" id="pages"></div>
+
+    <div class="row" style="margin-top:14px">
+      <label>也可以按份数切：每</label>
+      <input type="number" id="everyInput" min="1" style="width:90px" placeholder="—">
+      <label>页一份</label>
+      <span class="hint">（填了就忽略上面的拆分点）</span>
+    </div>
+  </div>
+
+  <div class="card hidden" id="previewCard">
+    <h2>预览 <span id="previewMeta"></span></h2>
+    <table id="previewTable"></table>
+    <div style="margin-top:16px; text-align:right">
+      <button class="pri" id="btnSplit">开始拆分</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="resultCard">
+    <h2>结果 <span id="resultMeta"></span></h2>
+    <table id="resultTable"></table>
+    <div style="margin-top:16px; text-align:right">
+      <a id="zipLink" href="#"><button class="pri">打包下载 zip</button></a>
+    </div>
+  </div>
+
+  </section>
+
+  <section id="tab-merge" class="hidden">
+    <div class="card">
+      <div class="drop" id="mdrop">
+        <b>把要合并的 PDF 拖到这里，或点击选择</b>
+        <small>可以一次选多个，也可以分几次添加；添加后能拖动排序</small>
+        <input type="file" id="mfiles" accept="application/pdf,.pdf" multiple class="hidden">
+      </div>
+      <div class="bar hidden" id="mBar"><i id="mFill"></i></div>
+    </div>
+
+    <div class="card hidden" id="mlistCard">
+      <h2>合并顺序 <span id="mMeta"></span></h2>
+      <ul class="mlist" id="mlist"></ul>
+      <div class="row" style="margin-top:16px; margin-bottom:0">
+        <label>输出文件名</label>
+        <input type="text" id="mName" value="合并结果" style="width:240px">
+        <span class="hint">按住任意一行可以拖动排序，也可以点 ↑ ↓ 微调</span>
+      </div>
+      <div style="margin-top:16px; display:flex; gap:10px; justify-content:flex-end">
+        <button class="ghost" id="mClear">清空</button>
+        <button class="pri" id="btnMerge">开始合并</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="mresultCard">
+      <h2>结果 <span id="mresultMeta"></span></h2>
+      <table id="mresultTable"></table>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let F = null;                    // {id, pages, name, size}
+const cuts = new Set();
+let previewRows = [];
+
+function toast(msg, ms = 6000) {
+  const t = $('#toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ms);
+}
+const fmtSize = n => n >= 1073741824 ? (n/1073741824).toFixed(2)+' GB'
+                   : n >= 1048576 ? (n/1048576).toFixed(1)+' MB'
+                   : n >= 1024 ? (n/1024).toFixed(0)+' KB' : n+' B';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------------- 上传 ---------------- */
+const drop = $('#drop'), fileEl = $('#file');
+drop.onclick = () => fileEl.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => {
+  e.preventDefault(); drop.classList.remove('over');
+  if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]);
+};
+fileEl.onchange = () => { if (fileEl.files[0]) upload(fileEl.files[0]); };
+
+function upload(file) {
+  if (!/\.pdf$/i.test(file.name)) { toast('只能选 .pdf 文件'); return; }
+  $('#upBar').classList.remove('hidden');
+  $('#upFill').style.width = '0%';
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/upload');
+  xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name));
+  xhr.setRequestHeader('Content-Type', 'application/pdf');
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) $('#upFill').style.width = (e.loaded / e.total * 100).toFixed(1) + '%';
+  };
+  xhr.onload = () => {
+    $('#upBar').classList.add('hidden');
+    let r; try { r = JSON.parse(xhr.responseText); } catch (e) { toast('服务端返回异常'); return; }
+    if (!r.ok) { toast('上传失败：' + r.error); return; }
+    F = r; cuts.clear(); $('#cutsInput').value = ''; $('#everyInput').value = '';
+    $('#fileName').textContent = r.name;
+    $('#fileMeta').textContent = '共 ' + r.pages + ' 页 · ' + fmtSize(r.size);
+    $('#uploadCard').classList.add('hidden');
+    ['#workCard','#cutCard','#previewCard'].forEach(s => $(s).classList.remove('hidden'));
+    $('#resultCard').classList.add('hidden');
+    renderPages(); renderPreview();
+  };
+  xhr.onerror = () => { $('#upBar').classList.add('hidden'); toast('上传出错，检查程序窗口'); };
+  xhr.send(file);
+}
+
+$('#btnReset').onclick = () => {
+  F = null; cuts.clear(); previewRows = [];
+  fileEl.value = '';
+  $('#uploadCard').classList.remove('hidden');
+  ['#workCard','#cutCard','#previewCard','#resultCard'].forEach(s => $(s).classList.add('hidden'));
+};
+
+/* ---------------- 拆分点 ---------------- */
+function syncCutsFromInput() {
+  const txt = $('#cutsInput').value;
+  cuts.clear();
+  txt.split(/[,，\s]+/).forEach(x => {
+    const n = parseInt(x, 10);
+    if (!isNaN(n)) cuts.add(n);
+  });
+  renderPages(); renderPreview();
+}
+
+$('#cutsInput').oninput = syncCutsFromInput;
+$('#btnClearCuts').onclick = () => { cuts.clear(); $('#cutsInput').value = ''; renderPages(); renderPreview(); };
+
+function renderPages() {
+  if (!F) return;
+  const n = F.pages;
+  const valid = [...cuts].filter(c => c >= 1 && c < n).sort((a,b)=>a-b);
+  $('#cutCount').textContent = valid.length ? ('已设 ' + valid.length + ' 个拆分点') : '还没设拆分点';
+  $('#cutsInput').value = valid.join(', ');
+
+  if (n > 400) {
+    $('#pages').innerHTML = '<div class="hint" style="padding:8px">共 ' + n +
+      ' 页，页数太多不显示页码格，请直接在上面输入框填拆分点，例如 50, 120, 300</div>';
+    return;
+  }
+  let h = '';
+  for (let i = 1; i <= n; i++) {
+    h += `<button class="pg${valid.includes(i) ? ' on' : ''}" data-p="${i}">${i}</button>`;
+  }
+  $('#pages').innerHTML = h;
+  $('#pages').querySelectorAll('.pg').forEach(b => b.onclick = () => {
+    const p = +b.dataset.p;
+    cuts.has(p) ? cuts.delete(p) : cuts.add(p);
+    renderPages(); renderPreview();
+  });
+}
+
+function computeRows() {
+  if (!F) return [];
+  const n = F.pages;
+  const every = parseInt($('#everyInput').value, 10);
+  let pts;
+  if (every > 0) {
+    pts = [];
+    for (let i = every; i < n; i += every) pts.push(i);
+  } else {
+    pts = [...cuts].filter(c => c >= 1 && c < n);
+  }
+  pts = [...new Set(pts)].sort((a,b)=>a-b);
+  const edges = [0, ...pts, n];
+  const rows = [];
+  for (let i = 0; i < edges.length - 1; i++) {
+    rows.push({ from: edges[i] + 1, to: edges[i+1], pages: edges[i+1] - edges[i] });
+  }
+  return rows;
+}
+
+function renderPreview() {
+  const rows = computeRows();
+  previewRows = rows;
+  const total = rows.reduce((a,b)=>a+b.pages,0);
+  $('#previewMeta').textContent = rows.length + ' 份 · 共 ' + total + ' 页';
+  let h = '<tr><th style="width:60px">份</th><th>页码范围</th><th class="n">页数</th></tr>';
+  rows.forEach((r,i) => {
+    h += `<tr><td>${i+1}</td><td>第 ${r.from} – ${r.to} 页</td><td class="n">${r.pages}</td></tr>`;
+  });
+  $('#previewTable').innerHTML = h;
+  $('#btnSplit').disabled = rows.length === 0;
+}
+
+$('#everyInput').oninput = () => renderPreview();
+
+/* ---------------- 拆分 ---------------- */
+$('#btnSplit').onclick = async () => {
+  if (!F) return;
+  const every = parseInt($('#everyInput').value, 10) || 0;
+  const body = { id: F.id, cuts: [...cuts], every };
+  $('#btnSplit').disabled = true;
+  $('#btnSplit').textContent = '拆分层…';
+  try {
+    const r = await fetch('/api/split', {method:'POST', body: JSON.stringify(body)}).then(x=>x.json());
+    if (!r.ok) { toast('拆分失败：' + r.error); return; }
+    $('#resultCard').classList.remove('hidden');
+    $('#resultMeta').textContent = r.files.length + ' 个文件';
+    let h = '<tr><th style="width:60px">#</th><th>文件名</th><th class="n">页数</th><th class="n">大小</th><th style="width:70px"></th></tr>';
+    r.files.forEach((f,i) => {
+      h += `<tr><td>${i+1}</td><td>${esc(f.name)}</td><td class="n">${f.pages}</td>
+            <td class="n">${fmtSize(f.size)}</td>
+            <td><a class="dl" href="/api/file?job=${F.id}&n=${i}">下载</a></td></tr>`;
+    });
+    $('#resultTable').innerHTML = h;
+    $('#zipLink').href = r.zip;
+    toast('拆好了，共 ' + r.files.length + ' 份');
+    $('#resultCard').scrollIntoView({behavior:'smooth', block:'nearest'});
+  } finally {
+    $('#btnSplit').disabled = false;
+    $('#btnSplit').textContent = '开始拆分';
+  }
+};
+/* ---------------- 标签切换 ---------------- */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  const t = b.dataset.tab;
+  document.querySelector('#tab-split').classList.toggle('hidden', t !== 'split');
+  document.querySelector('#tab-merge').classList.toggle('hidden', t !== 'merge');
+});
+
+/* ---------------- 合并 ---------------- */
+let M = [];                       // [{id, name, pages, size}]
+const mdrop = $('#mdrop'), mfiles = $('#mfiles');
+
+mdrop.onclick = () => mfiles.click();
+mdrop.ondragover = e => { e.preventDefault(); mdrop.classList.add('over'); };
+mdrop.ondragleave = () => mdrop.classList.remove('over');
+mdrop.ondrop = e => {
+  e.preventDefault(); mdrop.classList.remove('over');
+  addFiles(e.dataTransfer.files);
+};
+mfiles.onchange = () => { addFiles(mfiles.files); mfiles.value = ''; };
+
+function uploadOne(file) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload');
+    xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name));
+    xhr.setRequestHeader('Content-Type', 'application/pdf');
+    xhr.onload = () => { try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(e); } };
+    xhr.onerror = () => reject(new Error('net'));
+    xhr.send(file);
+  });
+}
+
+async function addFiles(list) {
+  const arr = [...list].filter(f => /\.pdf$/i.test(f.name));
+  if (!arr.length) { toast('只接受 .pdf 文件'); return; }
+  $('#mBar').classList.remove('hidden');
+  for (let i = 0; i < arr.length; i++) {
+    $('#mFill').style.width = ((i / arr.length) * 100).toFixed(0) + '%';
+    try {
+      const r = await uploadOne(arr[i]);
+      if (r.ok) M.push({id: r.id, name: r.name, pages: r.pages, size: r.size});
+      else toast(arr[i].name + ' 失败：' + r.error);
+    } catch (e) { toast(arr[i].name + ' 上传出错'); }
+  }
+  $('#mFill').style.width = '100%';
+  setTimeout(() => $('#mBar').classList.add('hidden'), 350);
+  renderMerge();
+}
+
+function renderMerge() {
+  const box = $('#mlistCard');
+  if (!M.length) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const total = M.reduce((a, b) => a + b.pages, 0);
+  $('#mMeta').textContent = M.length + ' 个文件 · 共 ' + total + ' 页';
+  const ul = $('#mlist');
+  ul.innerHTML = M.map((f, i) => `
+    <li draggable="true" data-i="${i}">
+      <span class="idx">${i + 1}</span>
+      <span class="mname">${esc(f.name)}</span>
+      <span class="msize">${f.pages} 页 · ${fmtSize(f.size)}</span>
+      <button class="mbtn" data-up="${i}" title="上移">↑</button>
+      <button class="mbtn" data-down="${i}" title="下移">↓</button>
+      <button class="mbtn rm" data-rm="${i}" title="移除">✕</button>
+    </li>`).join('');
+
+  ul.querySelectorAll('button[data-rm]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); M.splice(+b.dataset.rm, 1); renderMerge();
+  });
+  ul.querySelectorAll('button[data-up]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const i = +b.dataset.up;
+    if (i > 0) { [M[i - 1], M[i]] = [M[i], M[i - 1]]; renderMerge(); }
+  });
+  ul.querySelectorAll('button[data-down]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const i = +b.dataset.down;
+    if (i < M.length - 1) { [M[i + 1], M[i]] = [M[i], M[i + 1]]; renderMerge(); }
+  });
+
+  let dragIdx = -1;
+  ul.querySelectorAll('li').forEach(li => {
+    li.ondragstart = e => {
+      dragIdx = +li.dataset.i;
+      li.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(dragIdx));
+    };
+    li.ondragend = () => {
+      li.classList.remove('dragging');
+      ul.querySelectorAll('li').forEach(x => x.classList.remove('over'));
+    };
+    li.ondragover = e => { e.preventDefault(); li.classList.add('over'); };
+    li.ondragleave = () => li.classList.remove('over');
+    li.ondrop = e => {
+      e.preventDefault();
+      const to = +li.dataset.i;
+      if (dragIdx >= 0 && dragIdx !== to) {
+        const [x] = M.splice(dragIdx, 1);
+        M.splice(to, 0, x);
+        dragIdx = -1;
+        renderMerge();
+      }
+    };
+  });
+}
+
+$('#mClear').onclick = () => { M = []; $('#mresultCard').classList.add('hidden'); renderMerge(); };
+
+$('#btnMerge').onclick = async () => {
+  if (M.length < 2) { toast('至少要有两个文件才能合并'); return; }
+  const btn = $('#btnMerge');
+  btn.disabled = true; btn.textContent = '合并中…';
+  try {
+    const r = await fetch('/api/merge', {
+      method: 'POST',
+      body: JSON.stringify({ids: M.map(x => x.id), name: $('#mName').value.trim()})
+    }).then(x => x.json());
+    if (!r.ok) { toast('合并失败：' + r.error); return; }
+    $('#mresultCard').classList.remove('hidden');
+    $('#mresultMeta').textContent = r.pages + ' 页 · ' + fmtSize(r.size);
+    $('#mresultTable').innerHTML =
+      '<tr><th>文件名</th><th class="n">页数</th><th class="n">大小</th><th style="width:70px"></th></tr>' +
+      `<tr><td>${esc(r.name)}</td><td class="n">${r.pages}</td><td class="n">${fmtSize(r.size)}</td>
+       <td><a class="dl" href="${r.url}">下载</a></td></tr>`;
+    toast('合并完成，共 ' + r.pages + ' 页');
+    $('#mresultCard').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  } finally {
+    btn.disabled = false; btn.textContent = '开始合并';
+  }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>C盘清理</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#f5f7fb; --card:#fff; --line:#e6eaf2; --ink:#1c2333; --dim:#7b8496;
+    --blue:#2f7cf6; --green:#12a05c; --amber:#e08a00; --red:#d8453d; --grey:#9aa3b2;
+  }
+  body { font: 13px/1.5 "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+         background: var(--bg); color: var(--ink); height: 100vh; overflow: hidden; }
+  .app { display: flex; height: 100vh; }
+
+  aside { width: 196px; background: #fff; border-right: 1px solid var(--line);
+          display: flex; flex-direction: column; flex: 0 0 196px; }
+  .brand { padding: 18px 16px 14px; font-size: 16px; font-weight: 700; letter-spacing: .5px;
+           display: flex; align-items: center; gap: 8px; }
+  .brand i { width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(135deg,#2f7cf6,#5aa0ff);
+             display: inline-block; }
+  nav a { display: flex; justify-content: space-between; gap: 6px; padding: 10px 16px;
+          color: #3d4658; text-decoration: none; cursor: pointer; border-left: 3px solid transparent; }
+  nav a:hover { background: #f0f4fc; }
+  nav a.on { background: #eaf2ff; border-left-color: var(--blue); color: var(--blue); font-weight: 600; }
+  nav .tag { font-size: 11px; color: var(--dim); }
+  nav a.on .tag { color: var(--blue); }
+  .foot { margin-top: auto; padding: 12px 16px; font-size: 11px; color: var(--dim); border-top: 1px solid var(--line); }
+
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+  .hero { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 20px;
+          display: flex; align-items: center; gap: 20px; }
+  .hero .big { font-size: 22px; font-weight: 700; }
+  .hero .big b { color: var(--red); font-size: 27px; }
+  .hero .sub { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .bar { flex: 1; height: 10px; background: #eef1f7; border-radius: 6px; overflow: hidden; min-width: 120px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#ffb02e,#ff8a00); transition: width .3s; }
+  .btns { display: flex; gap: 8px; }
+  button { font: inherit; border: 0; border-radius: 7px; padding: 9px 18px; cursor: pointer;
+           background: #eef1f7; color: #3d4658; }
+  button:hover { filter: brightness(.97); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.pri { background: linear-gradient(180deg,#35d18a,#12a05c); color: #fff; font-weight: 600; }
+  button.blue { background: var(--blue); color: #fff; }
+  button.ghost { background: transparent; border: 1px solid var(--line); }
+  button.mini2 { font-size: 12px; padding: 4px 11px; border-radius: 6px; color: #3d4658; }
+  button.mini { font-size: 11px; padding: 2px 9px; border-radius: 5px; background: #fff1f0;
+                color: var(--red); border: 1px solid #ffd9d6; margin-top: 7px; }
+  button.mini:hover { background: #ffe3e0; }
+
+  .drives { background: #fff; border-bottom: 1px solid var(--line); padding: 7px 20px; display: flex;
+            gap: 13px; align-items: center; font-size: 12px; color: var(--dim); }
+  .drives label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
+  .drives label.on { color: var(--ink); font-weight: 600; }
+  .drives input { accent-color: var(--blue); cursor: pointer; }
+  .drives .hint { margin-left: auto; }
+
+  .tabs { display: flex; gap: 18px; padding: 0 20px; background: #fff; border-bottom: 1px solid var(--line);
+          font-size: 13px; color: var(--dim); }
+  .tabs div { padding: 9px 2px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tabs div.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--blue); }
+
+  .scroll { flex: 1; overflow: auto; padding: 12px 20px 90px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden;
+          table-layout: fixed; }
+  th { text-align: left; font-weight: 600; font-size: 12px; color: var(--dim); padding: 10px 12px;
+       background: #fafbfe; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+  td { padding: 10px 12px; border-bottom: 1px solid #f0f2f7; vertical-align: top; }
+  tr:hover td { background: #fafcff; }
+  tr.dead td { color: var(--grey); }
+  .path { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; word-break: break-all; }
+  .nm { font-weight: 600; overflow-wrap: anywhere; }
+  .muted { color: var(--dim); font-size: 12px; }
+  .sz { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .dt { white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 20px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .rA { background: #e6f7ee; color: var(--green); }
+  .rB { background: #fff4e0; color: var(--amber); }
+  .rC { background: #e7f0ff; color: var(--blue); }
+  .rX { background: #eef0f4; color: var(--grey); }
+  .why { color: var(--dim); font-size: 12px; }
+  input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--blue); cursor: pointer; }
+
+  .barfoot { position: fixed; left: 196px; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line);
+             padding: 10px 20px; display: flex; gap: 12px; align-items: center; }
+  .barfoot input[type=text] { flex: 1; max-width: 520px; padding: 8px 10px; border: 1px solid var(--line);
+             border-radius: 7px; font: inherit; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px,1fr)); gap: 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .card .k { font-size: 12px; color: var(--dim); }
+  .card .v { font-size: 21px; font-weight: 700; margin-top: 4px; }
+  .progbox { position: fixed; left: 50%; transform: translateX(-50%); bottom: 78px; width: 460px;
+             background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+             box-shadow: 0 10px 30px rgba(20,30,60,.18); z-index: 100; display: none; }
+  .progbox.on { display: block; }
+  .phead { display: flex; justify-content: space-between; align-items: baseline;
+           font-size: 13px; font-weight: 600; margin-bottom: 9px; }
+  .phead span:last-child { color: var(--blue); font-variant-numeric: tabular-nums; }
+  .pbar { height: 8px; background: #eef1f7; border-radius: 6px; overflow: hidden; }
+  .pbar > i { display: block; height: 100%; width: 0; border-radius: 6px;
+              background: linear-gradient(90deg,#2f7cf6,#5aa0ff); transition: width .25s; }
+  .pbar.indet > i { width: 35%; animation: mv 1.1s infinite ease-in-out; }
+  .pmeta { margin-top: 9px; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .pcur { margin-top: 5px; font-size: 11px; color: var(--dim); font-family: Consolas, monospace;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .toast { position: fixed; right: 20px; bottom: 70px; background: #1c2333; color: #fff; padding: 11px 16px;
+           border-radius: 8px; max-width: 520px; display: none; z-index: 99; white-space: pre-wrap; }
+  .prog { height: 4px; background: #eef1f7; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .prog i { display: block; height: 100%; width: 35%; background: var(--blue);
+            animation: mv 1.1s infinite ease-in-out; }
+  @keyframes mv { 0%{margin-left:-35%} 100%{margin-left:100%} }
+  .empty { text-align: center; color: var(--dim); padding: 60px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><i></i>C盘清理</div>
+    <nav id="nav"></nav>
+    <div class="foot">规则在 rules.json<br>可随时自己改</div>
+  </aside>
+
+  <main>
+    <div class="hero">
+      <div>
+        <div class="big"><span id="hLabel">可释放</span> <b id="hFree">--</b></div>
+        <div class="sub" id="hSub">点「重新扫描」开始</div>
+      </div>
+      <div style="flex:1">
+        <div class="bar"><i id="hBar"></i></div>
+        <div class="sub" style="display:flex; align-items:center; gap:8px; justify-content:space-between">
+          <span id="hSel">已勾选 0 B</span>
+          <span style="display:flex; gap:6px; white-space:nowrap">
+            <button class="ghost mini2" id="selAll">全选</button>
+            <button class="ghost mini2" id="selNone">全不选</button>
+          </span>
+        </div>
+      </div>
+      <div class="btns">
+        <button class="ghost" id="btnScan">重新扫描</button>
+        <button class="pri" id="btnClean">一键清理</button>
+      </div>
+    </div>
+
+    <div class="drives" id="drives"></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="scroll" id="view"></div>
+
+    <div class="barfoot" id="foot">
+      <span class="muted">搬到：</span>
+      <input type="text" id="dest" placeholder="D:\C盘搬家">
+      <button class="blue" id="btnMove">搬家</button>
+      <span class="muted" id="footTip">搬完原位置会留一个链接，程序照常能打开</span>
+    </div>
+  </main>
+</div>
+<div class="progbox" id="progbox">
+  <div class="phead"><span id="pPhase">正在清理…</span><span id="pPct"></span></div>
+  <div class="pbar" id="pBarWrap"><i id="pBar"></i></div>
+  <div class="pmeta" id="pMeta">准备中…</div>
+  <div class="pcur" id="pCur"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const VIEWS = [
+  ['overview','总览',''],
+  ['system','系统垃圾',''],
+  ['appcache','软件缓存',''],
+  ['dupes','重复文件',''],
+  ['apps','软件搬家',''],
+  ['big','大文件',''],
+  ['dirs','大文件夹',''],
+  ['health','磁盘健康',''],
+  ['log','操作记录','']
+];
+let D = null;
+let view = (VIEWS.find(v => '#'+v[0] === location.hash) || VIEWS[0])[0];
+let sel = new Set(), pollTimer = null;
+
+const GB = 1024**3;
+const $ = s => document.querySelector(s);
+const fmt = n => n >= GB ? (n/GB).toFixed(2)+' GB'
+             : n >= 1048576 ? (n/1048576).toFixed(1)+' MB'
+             : n >= 1024 ? (n/1024).toFixed(0)+' KB' : n+' B';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const base = p => p.replace(/\\+$/,'').split('\\').pop();
+
+function toast(msg, ms=5000) {
+  const t = $('#toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(()=> t.style.display='none', ms);
+}
+
+/* ---------- 时间格式 ---------- */
+function ymd(m) {
+  const d = new Date(m * 1000), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function fullTime(m) {
+  const d = new Date(m * 1000), p = n => String(n).padStart(2, '0');
+  return `${ymd(m)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function age(m) {
+  if (!m) return '未知';
+  const sec = (Date.now() - m * 1000) / 1000;
+  if (sec < 0) return '时间在未来';
+  if (sec < 3600) return '1 小时内';
+  if (sec < 86400) return Math.floor(sec / 3600) + ' 小时前';
+  const day = Math.floor(sec / 86400);
+  if (day < 31) return day + ' 天前';
+  const mon = Math.floor(day / 30.4);
+  if (mon < 12) return mon + ' 个月前';
+  return Math.floor(day / 365) + ' 年前';
+}
+function timeCell(m, hint) {
+  if (!m) return '<span class="muted">—</span>';
+  return `${ymd(m)}<div class="muted">${age(m)}</div>`;
+}
+
+/* ---------- 行模型 ---------- */
+function junkRows(group) {
+  return (D?.junk || []).filter(x => x.group === group).map(x => ({
+    key: x.id, name: x.name, paths: x.paths, type: group,
+    size: x.size, risk: x.risk, why: x.why, act: x.act, count: x.count,
+    m: x.m, hint: '这一项里最新被改动的文件时间',
+    sub: x.paths.slice(0,2).join('　')
+  }));
+}
+function appRows() {
+  return (D?.apps || []).map(x => ({
+    key: x.p, name: x.name, paths: [x.p], type: '程序',
+    size: x.s, risk: 'C', why: '整目录搬走后原地留链接，程序照常启动。卸载/更新时可能出问题，出问题就把链接删掉恢复', act: 'move',
+    m: x.m, hint: '程序目录里最新的文件时间',
+    sub: x.p
+  }));
+}
+function bigRows() {
+  return (D?.big || []).map(x => ({
+    key: x.p, name: base(x.p), paths: [x.p], type: x.type,
+    size: x.s, risk: x.risk, why: x.why, act: x.act, sub: x.p,
+    m: x.m, hint: '文件修改时间', locked: !!x.locked
+  }));
+}
+function dirRows() {
+  return (D?.dirs || []).map(x => ({
+    key: x.p, name: base(x.p) || x.p, paths: [x.p], type: '目录',
+    size: x.s, risk: 'C', why: '目录合计大小。展开看里面哪个子目录占地方', act: 'keep', sub: x.p,
+    m: x.m, hint: '这个目录里最新的文件时间'
+  }));
+}
+function dupeRows() {
+  const out = [];
+  ((D && D.dup && D.dup.groups) || []).forEach(g => {
+    (g.rows || []).forEach(f => out.push({
+      key: f.p, name: base(f.p), paths: [f.p], type: '重复副本',
+      size: g.size, risk: g.risk,
+      why: g.why + '　｜　原件保留：' + g.keep.p,
+      act: g.risk === 'X' ? 'keep' : 'delete',
+      sub: f.p, m: f.m, hint: '文件修改时间'
+    }));
+  });
+  // 能删的排前面，同一档里大的排前面。不然 300 多组程序文件会把真正可回收的压到下面。
+  out.sort((a, b) => (a.risk === 'X' ? 1 : 0) - (b.risk === 'X' ? 1 : 0) || b.size - a.size);
+  return out;
+}
+
+function rows() {
+  if (view === 'system') return junkRows('系统垃圾');
+  if (view === 'appcache') return junkRows('软件缓存').concat(junkRows('版本冗余'));
+  if (view === 'dupes') return dupeRows();
+  if (view === 'apps') return appRows();
+  if (view === 'big') return bigRows();
+  if (view === 'dirs') return dirRows();
+  return [];
+}
+
+/* ---------- 渲染 ---------- */
+const ALL_DRIVES = ['C', 'D', 'E', 'F', 'G'];
+
+function renderDrives() {
+  const sel = (D && D.drives) || ['C'];
+  $('#drives').innerHTML = '<span>扫描范围</span>' + ALL_DRIVES.map(d =>
+    `<label class="${sel.includes(d) ? 'on' : ''}"><input type="checkbox" value="${d}" ${sel.includes(d) ? 'checked' : ''}>${d}:</label>`
+  ).join('') +
+    '<span class="hint">非 C 盘没有垃圾规则，只有大文件 / 大文件夹 / 重复文件 / 搬家；多选会明显变慢</span>';
+  $('#drives').querySelectorAll('input').forEach(cb => cb.onchange = () => {
+    const picked = [...$('#drives').querySelectorAll('input:checked')].map(x => x.value);
+    if (!picked.length) { toast('至少要选一个盘'); renderDrives(); return; }
+    startScan(picked);
+  });
+}
+
+function renderNav() {
+  $('#nav').innerHTML = VIEWS.map(([k,n]) => {
+    let tag = '';
+    if (k === 'system' || k === 'appcache') {
+      const s = (D?.junk||[]).filter(x => k==='system' ? x.group==='系统垃圾' : x.group!=='系统垃圾')
+                             .reduce((a,b)=>a+b.size,0);
+      if (s) tag = fmt(s);
+    }
+    if (k === 'apps' && D?.apps?.length) tag = fmt(D.apps.reduce((a,b)=>a+b.s,0));
+    if (k === 'big' && D?.big?.length) tag = fmt(D.big.reduce((a,b)=>a+b.s,0));
+    if (k === 'dupes' && D?.dup?.groups?.length) tag = fmt(D.dup.wasted);
+    if (k === 'dirs' && D?.dirs?.length) tag = D.dirs.length + ' 项';
+    return `<a class="${k===view?'on':''}" data-v="${k}">${n}<span class="tag">${tag}</span></a>`;
+  }).join('');
+  $('#nav').querySelectorAll('a').forEach(a => a.onclick = () => { view = a.dataset.v; render(); });
+}
+
+function renderTabs() {
+  const items = [['system','系统盘清理'],['appcache','软件缓存'],['apps','软件搬家'],['big','大文件'],['dirs','大文件夹']];
+  $('#tabs').innerHTML = ['overview','log','dupes','health'].includes(view) ? '' :
+    items.map(([k,n]) => {
+      const s = (k==='system'||k==='appcache')
+        ? (D?.junk||[]).filter(x => k==='system' ? x.group==='系统垃圾' : x.group!=='系统垃圾').reduce((a,b)=>a+b.size,0)
+        : k==='apps' ? (D?.apps||[]).reduce((a,b)=>a+b.s,0)
+        : k==='big' ? (D?.big||[]).reduce((a,b)=>a+b.s,0)
+        : 0;
+      // 大文件夹是嵌套的，加起来会超过磁盘容量，所以只显示条目数
+      const label = k === 'dirs' ? ((D?.dirs||[]).length + ' 项') : (s ? fmt(s) : '');
+      return `<div class="${k===view?'on':''}" data-v="${k}">${n}${label?'<span class="muted"> ['+label+']</span>':''}</div>`;
+    }).join('');
+  $('#tabs').querySelectorAll('div').forEach(d => d.onclick = () => { view = d.dataset.v; render(); });
+}
+
+function renderOverview() {
+  if (!D) { $('#view').innerHTML = '<div class="empty">还没有数据</div>'; return; }
+  const junk = D.junk.reduce((a,b)=>a+b.size,0);
+  const del = D.junk.filter(x=>x.act==='delete');
+  const releasable = del.reduce((a,b)=>a+b.size,0);
+  const safe = del.filter(x=>x.risk==='A').reduce((a,b)=>a+b.size,0);
+  const big = D.big.reduce((a,b)=>a+b.s,0);
+  const apps = D.apps.reduce((a,b)=>a+b.s,0);
+  $('#view').innerHTML = `<div class="grid">
+    <div class="card"><div class="k">磁盘可用</div><div class="v" style="color:var(--red)">${fmt((D.disks && D.disks[0] ? D.disks[0] : D.disk).free)}</div>
+      <div class="muted">${((D.disks && D.disks.length) ? D.disks : [D.disk]).map(d =>
+        `${d.letter}: ${fmt(d.free)} / ${fmt(d.total)}`).join('<br>')}</div></div>
+    <div class="card"><div class="k">可清理</div><div class="v">${fmt(releasable)}</div>
+      <div class="muted">A 级默认勾选 ${fmt(safe)} · 另有 ${fmt(releasable-safe)} 等你确认</div></div>
+    <div class="card"><div class="k">大文件</div><div class="v">${fmt(big)}</div>
+      <div class="muted">${D.big.length} 个 ≥1MB 的文件</div></div>
+    <div class="card"><div class="k">可搬程序</div><div class="v">${fmt(apps)}</div>
+      <div class="muted">${D.apps.length} 个 ≥200MB 的程序目录</div></div>
+    <div class="card"><div class="k">上次扫描</div><div class="v" style="font-size:15px">${new Date(D.at*1000).toLocaleString()}</div>
+      <div class="muted">${D.stat.files.toLocaleString()} 文件 · ${D.stat.dirs.toLocaleString()} 目录 · ${D.stat.secs}s · 拒绝访问 ${D.stat.errors}</div></div>
+  </div>
+  <div style="margin-top:16px" class="card">
+    <div class="k" style="font-weight:700;color:var(--ink);font-size:13px;margin-bottom:8px">先看这三处</div>
+    <div class="muted">
+      1. <b>系统垃圾</b>：A 级默认勾好，点「一键清理」就能拿回大部分空间。<br>
+      2. <b>大文件</b>：按大小排序，风险写清了每个为什么不能删。C 类建议「搬家」而不是删。<br>
+      3. <b>软件搬家</b>：整目录搬到别的盘，原地留链接，程序照常打开。
+    </div>
+  </div>`;
+}
+
+function renderTable() {
+  const all = rows();
+  if (!all.length) { $('#view').innerHTML = '<div class="empty">这一类没有东西</div>'; return; }
+  const CAP = 3000;
+  const rs = all.length > CAP ? all.slice(0, CAP) : all;
+  const head = `<tr><th style="width:34px"><input type="checkbox" id="all"></th>
+    <th>名称 / 位置</th><th style="width:96px">类型</th><th style="width:92px" class="sz">大小</th>
+    <th style="width:104px">最近修改</th><th style="width:60px">风险</th><th>为什么 / 建议</th></tr>`;
+  const body = rs.map(r => {
+    const on = sel.has(r.key);
+    const dead = r.risk === 'X';
+    return `<tr class="${dead?'dead':''}">
+      <td><input type="checkbox" data-k="${esc(r.key)}" ${on?'checked':''} ${dead?'disabled':''}></td>
+      <td><div class="nm">${esc(r.name)}</div><div class="path">${esc(r.sub||'')}</div>
+          ${r.count>1?`<div class="muted">共 ${r.count} 处</div>`:''}</td>
+      <td class="muted">${esc(r.type)}</td>
+      <td class="sz">${fmt(r.size)}</td>
+      <td class="dt"${r.m ? ` title="${esc(fullTime(r.m))}｜${esc(r.hint||'')}"` : ''}>${timeCell(r.m, r.hint)}</td>
+      <td><span class="badge r${r.risk}">${r.risk}</span></td>
+      <td><div class="why">${esc(r.why)}</div>${
+        (view === 'big' && r.act !== 'delete' && r.risk !== 'X' && !r.locked)
+          ? `<button class="mini" data-del="${esc(r.paths[0])}">直接删除</button>` : ''}</td></tr>`;
+  }).join('');
+  const more = all.length > CAP
+    ? `<div class="muted" style="padding:12px 4px">共 ${all.length} 条，按大小只显示前 ${CAP} 条。想精细挑选请从「大文件夹」逐层看。</div>` : '';
+  $('#view').innerHTML = `<table>${head}${body}</table>${more}`;
+  $('#all').onchange = e => {
+    rs.filter(r=>r.risk!=='X').forEach(r => e.target.checked ? sel.add(r.key) : sel.delete(r.key));
+    render();
+  };
+  $('#view').querySelectorAll('input[data-k]').forEach(cb => cb.onchange = e => {
+    e.target.checked ? sel.add(cb.dataset.k) : sel.delete(cb.dataset.k);
+    renderHead();
+  });
+  $('#view').querySelectorAll('button[data-del]').forEach(b => b.onclick = () => delOne(b.dataset.del));
+  const box = $('#all');
+  if (box) {
+    const pick = rs.filter(r => r.risk !== 'X');
+    box.checked = pick.length > 0 && pick.every(r => sel.has(r.key));
+  }
+}
+
+function renderDupes() {
+  if (!D) { $('#view').innerHTML = '<div class="empty">还没有扫描数据</div>'; return; }
+  if (!D.dup) {
+    $('#view').innerHTML = `<div class="card" style="max-width:660px">
+      <div style="font-weight:700;font-size:14px;margin-bottom:8px">还没查过重复文件</div>
+      <div class="muted" style="line-height:2">
+        按「大小 → 首段哈希 → 全文哈希」三级比对，只比对已经扫出来的 ≥1MB 文件，大约 30~60 秒。<br>
+        · 硬链接不参与（WinSxS 和 Docker 镜像里全是硬链接，算进来会得出巨大的假数字）<br>
+        · <code>C:\\Windows</code> 整棵树、以及已被垃圾规则管到的目录不参与，避免和「系统垃圾」重复计算<br>
+        · 分属不同程序的相同文件判 X——那是各自安装的一部分，删哪个都会坏
+      </div>
+      <button class="blue" id="btnDup" style="margin-top:14px">开始查重</button></div>`;
+    $('#btnDup').onclick = startDupes;
+    return;
+  }
+  const g = D.dup;
+  if (!g.groups.length) { $('#view').innerHTML = '<div class="empty">没找到重复文件</div>'; return; }
+  renderTable();
+  const safe = g.groups.filter(x => x.risk !== 'X').reduce((a,b)=>a+b.wasted,0);
+  const nx = g.groups.filter(x => x.risk === 'X').reduce((a,b)=>a+b.wasted,0);
+  $('#view').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:12px">
+    <div style="display:flex;gap:30px;flex-wrap:wrap;align-items:baseline">
+      <div><span class="muted">重复内容合计</span> <b style="font-size:17px">${fmt(g.wasted)}</b> <span class="muted">/ ${g.groups.length} 组</span></div>
+      <div><span class="muted">可删（非程序文件）</span> <b style="font-size:17px;color:var(--green)">${fmt(safe)}</b></div>
+      <div><span class="muted">程序文件，不能单删</span> <b style="font-size:17px;color:var(--grey)">${fmt(nx)}</b></div>
+      <div class="muted">比对 ${g.scanned} 个文件 · ${g.secs}s</div>
+    </div></div>`);
+}
+
+async function startDupes() {
+  const r = await fetch('/api/dupes/start', {method:'POST'}).then(x=>x.json());
+  if (!r.ok) { toast(r.error || '启动失败'); return; }
+  $('#view').innerHTML = '<div class="empty">正在比对…<div class="prog" style="max-width:300px;margin:14px auto"><i></i></div><div id="dv" class="muted"></div></div>';
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const s = await fetch('/api/dupes').then(x=>x.json());
+    const p = s.phase || {};
+    const el = document.getElementById('dv');
+    if (el) el.textContent = `${p.phase||''} ${p.done||0} / ${p.total||0}`;
+    if (!s.running) {
+      clearInterval(pollTimer);
+      if (p.error) toast('查重失败：' + p.error);
+      const d = await fetch('/api/data').then(x=>x.json());
+      if (d.result) { D = d.result; D.dup = d.dup; }
+      render();
+    }
+  }, 700);
+}
+
+async function renderHealth() {
+  $('#view').innerHTML = '<div class="empty">读取磁盘信息…</div>';
+  let h = null;
+  try { h = await fetch('/api/health').then(x => x.json()); } catch (e) { h = null; }
+  if (!h || h.error) {
+    $('#view').innerHTML = `<div class="card">读不到磁盘信息：${esc((h && h.error) || '未知')}</div>`;
+    return;
+  }
+  const disks = h.disk || [];
+  const ssd = disks.filter(d => d.MediaType === 'SSD').length;
+  const trimOn = (h.trim || []).join(' ').includes('= 0');
+  const vol = h.vol || {};
+  const task = (h.task && h.task[0]) || {};
+  $('#view').innerHTML = `
+    <div class="grid" style="margin-bottom:14px">
+      <div class="card"><div class="k">磁盘介质</div><div class="v" style="font-size:19px">${ssd} / ${disks.length} 块 SSD</div>
+        <div class="muted">${disks.map(d=>esc(d.FriendlyName+'　'+d.MediaType+'　'+d.BusType)).join('<br>')}</div></div>
+      <div class="card"><div class="k">TRIM</div><div class="v" style="font-size:19px;color:${trimOn?'var(--green)':'var(--red)'}">${trimOn?'已启用':'已关闭'}</div>
+        <div class="muted">${esc((h.trim||[]).join(' '))}</div></div>
+      <div class="card"><div class="k">C 盘</div><div class="v" style="font-size:19px;color:var(--red)">${fmt((vol.FreeGB||0)*GB)} 可用</div>
+        <div class="muted">共 ${vol.TotalGB || '?'} GB</div></div>
+      <div class="card"><div class="k">每周优化任务</div><div class="v" style="font-size:19px">${esc(task.State || '未找到')}</div>
+        <div class="muted">ScheduledDefrag</div></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px">这里为什么没有「碎片整理」</div>
+      <div class="muted" style="line-height:2">
+        这台机器的 ${disks.length} 块盘全部是固态（${esc(disks.map(d=>d.MediaType).join(' / '))}），没有机械盘。碎片整理优化的是机械硬盘的磁头寻道——SSD 没有磁头，随机读和顺序读一样快，<b>整理它不会更快，只会把数据多写一遍，白白消耗寿命</b>。<br>
+        Windows 对 SSD 做的是另一件事：每周发一次 TRIM，告诉 SSD 哪些块已作废、可以提前擦除。上面那个 ScheduledDefrag 计划任务就是干这个的。<br>
+        真想现在做一次，用下面这个按钮（官方 <code>Optimize-Volume -ReTrim</code>），不要用第三方的“优化/整理”。
+      </div>
+      <div style="margin-top:14px;display:flex;gap:10px;align-items:center">
+        <button class="blue" id="btnTrim" ${h.admin ? '' : 'disabled'}>立即执行 TRIM</button>
+        <span class="muted">${h.admin ? '' : '需要管理员权限，用 启动.bat 打开'}</span>
+      </div>
+      <pre id="trimOut" class="muted" style="margin-top:10px;white-space:pre-wrap;display:none"></pre>
+    </div>`;
+  const btn = $('#btnTrim');
+  if (btn) btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = '执行中…';
+    const r = await fetch('/api/trim', {method:'POST'}).then(x=>x.json()).catch(()=>null);
+    btn.disabled = false; btn.textContent = '立即执行 TRIM';
+    const out = $('#trimOut');
+    if (!r) { toast('请求失败'); return; }
+    out.style.display = 'block';
+    out.textContent = r.ok ? (r.out || '完成') : (r.error || r.err || '失败');
+    toast(r.ok ? 'TRIM 已执行' : '失败：' + (r.error || ''));
+  };
+}
+
+function renderLog() {
+  $('#view').innerHTML = '<div class="empty">加载中…</div>';
+  fetch('/api/journal').then(r=>r.json()).then(list => {
+    if (!list.length) { $('#view').innerHTML = '<div class="empty">还没有操作记录</div>'; return; }
+    $('#view').innerHTML = `<table><tr><th>时间</th><th>操作</th><th class="sz">大小</th><th>内容</th><th></th></tr>` +
+      list.map(b => `<tr><td class="path">${b.batch}</td><td>${b.op}</td><td class="sz">${fmt(b.size)}</td>
+        <td class="path">${b.rows.slice(0,6).map(r=>esc(r.p)).join('<br>')}${b.n>6?`<div class="muted">…共 ${b.n} 项</div>`:''}</td>
+        <td>${b.op.includes('move')?`<button class="ghost" data-b="${b.batch}">撤回</button>`:''}</td></tr>`).join('') +
+      '</table>';
+    $('#view').querySelectorAll('button[data-b]').forEach(btn => btn.onclick = async () => {
+      if (!confirm('把这一批搬走的东西移回原位置？')) return;
+      const r = await fetch('/api/undo', {method:'POST', body: JSON.stringify({batch: btn.dataset.b})}).then(x=>x.json());
+      toast(r.ok ? `已恢复 ${r.restored} 项${r.failed?.length?'，'+r.failed.length+' 项失败':''}` : '失败：'+r.error);
+      renderLog();
+    });
+  });
+}
+
+function selectedRows() {
+  if (view === 'overview') {
+    return (D?.junk || []).filter(x => sel.has(x.id))
+      .map(x => ({key: x.id, paths: x.paths, size: x.size, act: x.act, risk: x.risk, name: x.name}));
+  }
+  return rows().filter(r => sel.has(r.key));
+}
+
+function renderHead() {
+  if (!D) return;
+  const chosen = selectedRows();
+  const s = chosen.reduce((a,b)=>a+b.size,0);
+  const del = (D.junk || []).filter(x => x.act === 'delete');
+  const releasable = del.reduce((a,b)=>a+b.size,0);
+  const bigTotal = (D.big || []).reduce((a,b)=>a+b.s, 0);
+  // 只有扫到 C 盘才会有垃圾规则；非 C 盘直接把「大文件合计」放到页头
+  const hasJunk = ((D.drives || ['C']).includes('C')) && (D.junk || []).length > 0;
+  const denom = hasJunk ? releasable : bigTotal;
+  $('#hLabel').textContent = hasJunk ? '可释放' : '大文件合计';
+  $('#hFree').textContent = fmt(denom);
+  const dk = (D.disks && D.disks.length) ? D.disks : [D.disk];
+  $('#hSub').textContent = dk.map(d => `${d.letter}: ${fmt(d.free)} 可用`).join('　·　');
+  $('#hSel').textContent = `已勾选 ${chosen.length} 项 · ${fmt(s)}`;
+  $('#hBar').style.width = denom ? Math.min(100, s/denom*100) + '%' : '0%';
+  $('#btnClean').disabled = !chosen.length;
+  $('#foot').style.display = ['apps','big','dirs','appcache'].includes(view) ? 'flex' : 'none';
+}
+
+function render() {
+  renderNav(); renderDrives(); renderTabs();
+  if (view === 'overview') renderOverview();
+  else if (view === 'log') renderLog();
+  else if (view === 'dupes') renderDupes();
+  else if (view === 'health') renderHealth();
+  else renderTable();
+  renderHead();
+}
+
+/* ---------- 交互 ---------- */
+function defaultSelect() {
+  sel.clear();
+  if (!D) return;
+  (D.junk || []).forEach(x => { if (x.risk === 'A' && x.act === 'delete') sel.add(x.id); });
+  ((D.dup && D.dup.groups) || []).forEach(g => {
+    if (g.risk === 'A') (g.rows || []).forEach(f => sel.add(f.p));
+  });
+}
+
+async function load() {
+  const r = await fetch('/api/data').then(x=>x.json());
+  D = r.result;
+  if (!D) { startScan(); return; }
+  D.dup = r.dup || null;
+  if (!sel.size) defaultSelect();
+  render();
+}
+
+async function startScan(drives) {
+  const body = drives ? JSON.stringify({ drives }) : '{}';
+  const r = await fetch('/api/rescan', {method:'POST', body}).then(x=>x.json());
+  if (!r.ok && r.error) toast(r.error);
+  $('#hSub').innerHTML = '扫描中…<div class="prog"><i></i></div>';
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const s = await fetch('/api/status').then(x=>x.json());
+    if (s.error) { clearInterval(pollTimer); toast('扫描失败：'+s.error); return; }
+    const st = s.scan;
+    $('#hSub').textContent = `${st.phase} · ${st.files.toLocaleString()} 文件 · ${st.secs}s`;
+    if (!s.running && st.done) {
+      clearInterval(pollTimer);
+      const d = await fetch('/api/data').then(x=>x.json());
+      D = d.result; D.dup = d.dup || null;
+      defaultSelect();
+      render();
+      toast(`扫描完成，用时 ${D.stat.secs}s`);
+    }
+  }, 900);
+}
+
+/* 删/搬之后重新从服务端取一次结果。
+   服务端已经把这些条目从 STATE["result"] 里修剪掉了，这里只要换成新的就行——
+   以前是在浏览器里手动 filter，服务端没动，所以一刷新就退回第一次扫描的数据。 */
+async function refreshFromServer() {
+  const d = await fetch('/api/data').then(x => x.json());
+  if (d.result) { D = d.result; D.dup = d.dup || null; }
+  const alive = new Set();
+  (D.junk || []).forEach(x => alive.add(x.id));
+  (D.big || []).forEach(x => alive.add(x.p));
+  (D.apps || []).forEach(x => alive.add(x.p));
+  (D.dirs || []).forEach(x => alive.add(x.p));
+  ((D.dup && D.dup.groups) || []).forEach(g => (g.rows || []).forEach(f => alive.add(f.p)));
+  sel = new Set([...sel].filter(k => alive.has(k)));
+}
+
+/* 全选 / 全不选：只作用于当前页面，X 级永远跳过 */
+function selectableRows() {
+  if (view === 'overview') return (D?.junk || []).map(x => ({key: x.id, risk: x.risk}));
+  return rows();
+}
+$('#selAll').onclick = () => {
+  selectableRows().filter(r => r.risk !== 'X').forEach(r => sel.add(r.key));
+  render();
+};
+$('#selNone').onclick = () => { sel.clear(); render(); };
+
+/* 单个大文件直接删除。C 级文件不给批量入口，只能一个个来，
+   而且要二次确认——这类多半是唯一副本。 */
+async function delOne(path) {
+  const row = rows().find(r => r.key === path);
+  if (row && row.locked) { toast('这个在程序目录里，删了对应程序会坏，请用搬家'); return; }
+  const size = row ? fmt(row.size) : '';
+  if (!confirm(`直接删除这个文件？\n\n${path}\n\n${size}\n\n不进回收站，删了找不回来。`)) return;
+  showProg('正在删除…', false);
+  busy(true);
+  let r;
+  try {
+    r = await fetch('/api/act', {method:'POST', body: JSON.stringify({op:'delete', paths:[path]})}).then(x=>x.json());
+  } finally {
+    hideProg(); busy(false);
+  }
+  if (!r || !r.ok) { toast('失败：' + ((r && r.error) || '未知')); return; }
+  await refreshFromServer();
+  if (r.failed && r.failed.length) toast('没删掉：' + (r.failed[0].why || ''), 9000);
+  else toast(`已删除，释放 ${fmt(r.freed)}`);
+  render();
+}
+
+$('#btnScan').onclick = () => startScan();
+
+/* ---------- 删除 / 搬运进度 ---------- */
+let actPoll = null, actShowTimer = null;
+
+function showProg(title, indet) {
+  $('#pPhase').textContent = title;
+  $('#pPct').textContent = '';
+  $('#pMeta').textContent = '准备中…';
+  $('#pCur').textContent = '';
+  $('#pBar').style.width = '0%';
+  $('#pBarWrap').classList.toggle('indet', !!indet);
+  clearTimeout(actShowTimer);
+  // 延迟 250ms 再弹出：几百毫秒就删完的话不闪一下
+  actShowTimer = setTimeout(() => $('#progbox').classList.add('on'), 250);
+  clearInterval(actPoll);
+  actPoll = setInterval(pollAct, 400);
+}
+
+function hideProg() {
+  clearTimeout(actShowTimer);
+  clearInterval(actPoll);
+  actPoll = null;
+  $('#progbox').classList.remove('on');
+}
+
+async function pollAct() {
+  let s;
+  try { s = await fetch('/api/act/status').then(x => x.json()); } catch (e) { return; }
+  const indet = !s.total;
+  const pct = indet ? 0 : Math.min(100, s.done / s.total * 100);
+  $('#pPhase').textContent = s.phase || '处理中';
+  $('#pPct').textContent = indet ? '' : pct.toFixed(0) + '%';
+  $('#pBarWrap').classList.toggle('indet', indet);
+  $('#pBar').style.width = indet ? '' : pct + '%';
+  const bits = [];
+  if (s.total) bits.push(`${(s.done || 0).toLocaleString()} / ${s.total.toLocaleString()} 个文件`);
+  if (s.total_bytes) bits.push(`${fmt(s.bytes || 0)} / ${fmt(s.total_bytes)}`);
+  else if (s.bytes) bits.push(`已处理 ${fmt(s.bytes)}`);
+  $('#pMeta').textContent = bits.length ? bits.join('　·　') : '…';
+  $('#pCur').textContent = s.cur || '';
+  $('#pCur').title = s.cur || '';
+}
+
+function busy(on) {
+  $('#btnClean').disabled = on;
+  $('#btnMove').disabled = on;
+  $('#btnScan').disabled = on;
+}
+
+$('#btnClean').onclick = async () => {
+  const chosen = selectedRows();
+  if (!chosen.length) return;
+  // 只删明确标「可删」的。act=move（建议搬家）和 act=keep 的不进来，
+  // 否则在大文件页勾几个 C 级文件再点一键清理，就真把它们删了。
+  const del = chosen.filter(r => r.act === 'delete');
+  const moveOnly = chosen.filter(r => r.act === 'move');
+  if (!del.length) {
+    toast(moveOnly.length
+      ? `选中的 ${moveOnly.length} 项都建议「搬家」而不是删除，请用下面的搬家按钮`
+      : '选中的都是不建议删的');
+    return;
+  }
+  const size = del.reduce((a,b)=>a+b.size,0);
+  const paths = del.flatMap(r => r.paths);
+  if (!confirm(`将直接删除 ${del.length} 项，共 ${fmt(size)}。\n\n不进回收站，删了找不回来。\n确定？`)) return;
+  showProg('正在清理…', false);
+  busy(true);
+  let r;
+  try {
+    r = await fetch('/api/act', {method:'POST', body: JSON.stringify({op:'delete', paths})}).then(x=>x.json());
+  } finally {
+    hideProg(); busy(false);
+  }
+  if (!r || !r.ok) { toast('失败：'+ ((r && r.error) || '未知')); render(); return; }
+  await refreshFromServer();
+  let msg = `已释放 ${fmt(r.freed)}，C 盘可用 ${fmt(r.free)}`;
+  if (r.failed?.length) {
+    msg += `\n\n${r.failed.length} 项没删掉：${r.failed[0].why || '原因未知'}`;
+    if (r.failed.length > 1) msg += `\n（其余 ${r.failed.length - 1} 项类似）`;
+  } else if (r.pruned === 0 && !r.freed) {
+    msg += `\n\n一个都没动`;
+  }
+  toast(msg, 9000);
+  render();
+};
+
+$('#btnMove').onclick = async () => {
+  const dest = $('#dest').value.trim();
+  if (!dest) { toast('先填目标目录，比如 D:\\C盘搬家'); return; }
+  const chosen = selectedRows();
+  if (!chosen.length) return;
+  const size = chosen.reduce((a,b)=>a+b.size,0);
+  const paths = chosen.flatMap(r => r.paths);
+  if (!confirm(`把 ${chosen.length} 项（${fmt(size)}）搬到\n${dest}\n\n原位置会留链接。确定？`)) return;
+  showProg('正在搬运…', true);
+  busy(true);
+  let r;
+  try {
+    r = await fetch('/api/act', {method:'POST', body: JSON.stringify({op:'move', paths, dest})}).then(x=>x.json());
+  } finally {
+    hideProg(); busy(false);
+  }
+  if (!r || !r.ok) { toast('失败：'+ ((r && r.error) || '未知')); render(); return; }
+  await refreshFromServer();
+  let msg = `已搬走 ${fmt(r.moved)}，C 盘可用 ${fmt(r.free)}`;
+  if (r.skipped?.length) msg += `\n跳过 ${r.skipped.length} 项：` + r.skipped[0].why;
+  if (r.failed?.length) msg += `\n${r.failed.length} 项有问题：` + (r.failed[0].why||'');
+  toast(msg, 9000);
+  render();
+};
+
+const destEl = $('#dest');
+destEl.value = localStorage.getItem('ccdest') || 'D:\\C盘搬家';
+destEl.onchange = () => localStorage.setItem('ccdest', destEl.value.trim());
+
+fetch('/api/status').then(r=>r.json()).then(s => { if (s.running) startScan(); else load(); });
+</script>
+</body>
+</html>

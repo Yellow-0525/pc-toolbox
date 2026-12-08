@@ -1,0 +1,19 @@
+# 运行数据：扫描缓存、操作记录、上传的 PDF —— 都含本机信息，不要提交
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+*.log
+
+# 打包产物
+*.zip

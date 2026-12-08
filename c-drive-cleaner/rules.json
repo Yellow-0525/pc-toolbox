@@ -1,0 +1,271 @@
+{
+  "_comment": "规则表。risk: A=可重建(默认勾选) B=大概率无用(需确认) C=有价值(只建议搬) X=禁碰。act: delete/move/system/keep",
+  "system": [
+    {
+      "id": "win-temp",
+      "name": "Windows 临时文件夹",
+      "paths": ["C:\\Windows\\Temp"],
+      "risk": "A",
+      "why": "系统临时文件，程序装完/解压完就没用了，重启会自动重建",
+      "act": "delete"
+    },
+    {
+      "id": "user-temp",
+      "name": "用户临时文件",
+      "paths": ["%TEMP%"],
+      "risk": "A",
+      "why": "程序运行残留。注意：正在运行的程序可能锁着个别文件，删不掉的会自动跳过",
+      "act": "delete",
+      "skip_locked": true
+    },
+    {
+      "id": "winre-agent",
+      "name": "Windows 升级残留 ($WinREAgent)",
+      "paths": ["C:\\$WinREAgent"],
+      "risk": "A",
+      "why": "系统升级时的临时恢复环境，升级完成后无用",
+      "act": "delete"
+    },
+    {
+      "id": "winsxs-light",
+      "name": "Windows 更新缓存 (SoftwareDistribution)",
+      "paths": ["C:\\Windows\\SoftwareDistribution\\Download"],
+      "risk": "B",
+      "why": "已安装更新的下载包。删了不影响已装的补丁，但下次更新要重新下载",
+      "act": "delete"
+    },
+    {
+      "id": "win-logs",
+      "name": "系统日志 (CBS / WindowsUpdate)",
+      "paths": ["C:\\Windows\\Logs\\CBS", "C:\\Windows\\Logs\\WindowsUpdate", "C:\\Windows\\Logs\\DISM"],
+      "risk": "A",
+      "why": "排障日志，只在出问题时有用；现在动辄几百 MB",
+      "act": "delete"
+    },
+    {
+      "id": "prefetch",
+      "name": "预读取缓存 (Prefetch)",
+      "paths": ["C:\\Windows\\Prefetch"],
+      "risk": "B",
+      "why": "加速程序启动的缓存。删了之后头几次开程序会慢一点，之后自动重建",
+      "act": "delete"
+    },
+    {
+      "id": "dumps",
+      "name": "内存转储 / 崩溃报告",
+      "paths": ["C:\\Windows\\Minidump", "C:\\Windows\\LiveKernelReports", "C:\\ProgramData\\Microsoft\\Windows\\WER"],
+      "risk": "A",
+      "why": "蓝屏和崩溃的诊断文件，除非你在排查蓝屏，否则没用",
+      "act": "delete"
+    },
+    {
+      "id": "thumbcache",
+      "name": "缩略图缓存",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer\\thumbcache_*.db"],
+      "risk": "A",
+      "why": "资源管理器缩略图缓存，删了会重新生成（第一次浏览文件夹会慢一点）",
+      "act": "delete"
+    },
+    {
+      "id": "d3d-cache",
+      "name": "显卡着色器缓存",
+      "paths": ["%LOCALAPPDATA%\\D3DSCache", "%LOCALAPPDATA%\\NVIDIA\\DXCache"],
+      "risk": "A",
+      "why": "游戏/3D 程序的着色器缓存，删了会重建，不影响画质",
+      "act": "delete"
+    },
+    {
+      "id": "delivery-opt",
+      "name": "传递优化缓存",
+      "paths": ["C:\\Windows\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization"],
+      "risk": "A",
+      "why": "Windows 更新的 P2P 分发缓存，纯缓存",
+      "act": "delete"
+    },
+    {
+      "id": "sysreset",
+      "name": "重置/升级镜像残留",
+      "paths": ["C:\\$SysReset", "C:\\$Windows.~WS", "C:\\$Windows.~BT"],
+      "risk": "B",
+      "why": "系统重置或升级留下的镜像。如果你还想回滚到上一个版本，先别删",
+      "act": "delete"
+    }
+  ],
+
+  "app_cache": [
+    {
+      "id": "pip-cache",
+      "name": "pip 下载缓存",
+      "paths": ["%LOCALAPPDATA%\\pip\\Cache"],
+      "risk": "A",
+      "why": "pip 装包时的 wheel 缓存，删了下回装包重新下载",
+      "act": "delete"
+    },
+    {
+      "id": "npm-cache",
+      "name": "npm 缓存",
+      "paths": ["%LOCALAPPDATA%\\npm-cache"],
+      "risk": "A",
+      "why": "npm 包缓存，可重建",
+      "act": "delete"
+    },
+    {
+      "id": "pycharm-index",
+      "name": "PyCharm 索引",
+      "paths": ["%LOCALAPPDATA%\\JetBrains\\*\\index", "%LOCALAPPDATA%\\JetBrains\\*\\caches"],
+      "risk": "A",
+      "why": "IDE 的代码索引，删了下次打开项目会重新建（大项目要等几分钟）",
+      "act": "delete"
+    },
+    {
+      "id": "vscode-vsix",
+      "name": "VS Code 扩展安装包",
+      "paths": ["%APPDATA%\\Code\\CachedExtensionVSIXs"],
+      "risk": "A",
+      "why": "装扩展时下载的 .vsix 原件，装完就是垃圾",
+      "act": "delete"
+    },
+    {
+      "id": "kimi-pending",
+      "name": "Kimi 更新包残留",
+      "paths": ["%LOCALAPPDATA%\\kimi-desktop-updater\\pending"],
+      "risk": "A",
+      "why": "自动更新下载的安装包，装完不清理",
+      "act": "delete"
+    },
+    {
+      "id": "quark-updates",
+      "name": "夸克网盘更新包",
+      "paths": ["%LOCALAPPDATA%\\QuarkCloudDrive\\User Data\\updates"],
+      "risk": "A",
+      "why": "自动更新下载的安装包残留",
+      "act": "delete"
+    },
+    {
+      "id": "playwright",
+      "name": "Playwright 浏览器内核",
+      "paths": ["%LOCALAPPDATA%\\ms-playwright"],
+      "risk": "B",
+      "why": "自动化测试下的 Chromium 全套。你如果不跑 Playwright 就完全没用，要用时一条命令能重装",
+      "act": "delete"
+    },
+    {
+      "id": "hf-cache",
+      "name": "HuggingFace 模型缓存",
+      "paths": ["%USERPROFILE%\\.cache\\huggingface"],
+      "risk": "C",
+      "why": "下载过的模型权重，删了要重新下（且可能下不到同版本）。建议搬走而不是删",
+      "act": "move"
+    },
+    {
+      "id": "chromium-snapshots",
+      "name": "Chromium 快照",
+      "paths": ["%USERPROFILE%\\.chromium-browser-snapshots"],
+      "risk": "B",
+      "why": "手动下载的 Chromium 测试版，一般只在调试浏览器时用",
+      "act": "delete"
+    },
+    {
+      "id": "amlb-runs",
+      "name": "amlb_runs 实验产物",
+      "paths": ["C:\\amlb_runs"],
+      "risk": "C",
+      "why": "这是你自己的实验输出目录（venvs/lock_verify/phase2），不是软件生成的。要不要留你说了算",
+      "act": "keep"
+    },
+    {
+      "id": "uv-cache",
+      "name": "uv Python 包缓存",
+      "paths": ["%LOCALAPPDATA%\\uv\\cache"],
+      "risk": "A",
+      "why": "uv 下载的 wheel 缓存，删了下次装包重新下载。等价于官方命令 uv cache clean",
+      "act": "delete"
+    },
+    {
+      "id": "netease-cache",
+      "name": "网易云音乐缓存",
+      "paths": ["%LOCALAPPDATA%\\Netease\\CloudMusic\\Cache", "%LOCALAPPDATA%\\Netease\\CloudMusic\\cacheresource"],
+      "risk": "A",
+      "why": "试听时缓冲下来的歌曲文件，删了下次播放重新缓存。已下载到『音乐』目录的不受影响",
+      "act": "delete"
+    },
+    {
+      "id": "cpptools-ipch",
+      "name": "VS Code C++ 预编译头",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\vscode-cpptools\\ipch"],
+      "risk": "A",
+      "why": "C/C++ 插件的 IntelliSense 预编译头缓存，删了下次打开项目会重建（大项目要等几分钟）",
+      "act": "delete"
+    },
+    {
+      "id": "edge-cache",
+      "name": "Edge 网页缓存",
+      "paths": [
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GPUCache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Service Worker\\CacheStorage",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\component_crx_cache"
+      ],
+      "risk": "B",
+      "why": "网页和脚本缓存。删了网页首次加载慢一点；书签、密码、登录状态在别的文件里，不受影响",
+      "act": "delete"
+    },
+    {
+      "id": "chrome-cache",
+      "name": "Chrome 网页缓存",
+      "paths": [
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache"
+      ],
+      "risk": "B",
+      "why": "同上，只是 Chrome。删了不影响书签和登录状态",
+      "act": "delete"
+    },
+    {
+      "id": "doubao-cache",
+      "name": "豆包缓存",
+      "paths": [
+        "%LOCALAPPDATA%\\Doubao\\User Data\\Default\\Cache",
+        "%LOCALAPPDATA%\\Doubao\\User Data\\Default\\Code Cache",
+        "%LOCALAPPDATA%\\Doubao\\User Data\\gecko_cache"
+      ],
+      "risk": "B",
+      "why": "豆包的网页和脚本缓存。聊天记录在 sandbox_runtime 里，这里不动它",
+      "act": "delete"
+    }
+  ],
+
+  "version": [
+    {
+      "id": "quark-old",
+      "name": "夸克网盘旧版本",
+      "detect": {"parent": "%LOCALAPPDATA%\\Programs\\QuarkCloudDrive", "keep_newest": 1},
+      "risk": "B",
+      "why": "只保留最新版本目录，旧版本不会再被加载",
+      "act": "delete"
+    },
+    {
+      "id": "marscode-old",
+      "name": "MarsCode 旧版内核",
+      "detect": {"parent": "%USERPROFILE%\\.marscode\\ai-chat\\binary", "keep_newest": 1},
+      "risk": "B",
+      "why": "插件历史版本的二进制，只保留最新即可",
+      "act": "delete"
+    }
+  ],
+
+  "block": [
+    {"paths": ["C:\\Windows\\WinSxS"], "allow_move": false, "why": "组件存储。里面的文件大量是硬链接，你按大小删它根本不释放空间，还会让系统无法更新。只能用 DISM /StartComponentCleanup"},
+    {"paths": ["C:\\Windows\\System32", "C:\\Windows\\SysWOW64", "C:\\Windows\\assembly"], "allow_move": false, "why": "系统核心"},
+    {"paths": ["C:\\Windows\\Installer"], "allow_move": false, "why": "MSI 缓存。删了之后程序无法卸载/修复/更新，这是最容易造成『卸载报错』的一类误删"},
+    {"paths": ["C:\\Windows\\CSC"], "allow_move": false, "why": "离线文件缓存"},
+    {"paths": ["C:\\System Volume Information"], "allow_move": false, "why": "系统还原点，只能用 vssadmin 操作"},
+    {"paths": ["C:\\pagefile.sys", "C:\\hiberfil.sys", "C:\\swapfile.sys"], "allow_move": false, "why": "页面文件/休眠文件。只能通过系统设置或 powercfg 调整，直接删会开不了机"},
+    {"paths": ["C:\\Program Files", "C:\\Program Files (x86)"], "allow_move": true, "why": "程序本体。手删里面的文件程序直接坏掉；要腾空间请用「软件搬家」整目录搬到别的盘，原地留链接"},
+    {"paths": ["%LOCALAPPDATA%\\Programs"], "allow_move": true, "why": "用户级安装的程序本体（Ollama、夸克网盘、MarsCode 这些默认装在这里）。删里面的文件程序就坏，要腾空间请用「软件搬家」"},
+    {"paths": ["%LOCALAPPDATA%\\Docker\\wsl"], "allow_move": true, "why": "Docker 的 Linux 磁盘镜像。删了容器和数据全没；要瘦身用 docker system prune，要搬走用 Docker 设置里的『Resources > Disk image location』"},
+    {"paths": ["%USERPROFILE%\\Documents\\WeChat Files", "%USERPROFILE%\\Documents\\Tencent Files", "%USERPROFILE%\\Documents\\xwechat_files"], "allow_move": true, "why": "聊天记录，只有这一份。只能搬走，不能删"}
+  ]
+}
